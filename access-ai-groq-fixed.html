@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Access AI — Groq Auto-Model</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: #060910; color: #f1f5f9;
+      height: 100vh; display: flex; justify-content: center; align-items: center;
+    }
+    .app {
+      width: 100%; max-width: 460px; height: 100vh; max-height: 890px;
+      background: #0f1420; display: flex; flex-direction: column; overflow: hidden;
+      border: 1px solid #1e293b; box-shadow: 0 24px 60px rgba(0,0,0,0.8);
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 12px; background: linear-gradient(90deg, #131b2e, #1f1a33);
+      border-bottom: 1px solid #26334d;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 1.02rem; font-weight: 800;
+      background: linear-gradient(90deg, #fb923c, #38bdf8, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+    .v-badge {
+      font-size: 0.62rem; padding: 2px 6px; border-radius: 6px;
+      background: rgba(251,146,60,0.18); color: #fb923c;
+      border: 1px solid rgba(251,146,60,0.45); -webkit-text-fill-color: #fb923c;
+    }
+    .h-actions { display: flex; gap: 5px; }
+    .icon-btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+      padding: 6px 8px; border-radius: 10px; font-size: 0.78rem; cursor: pointer;
+    }
+    .icon-btn.active { background: #ea580c; border-color: #fb923c; color: #fff; }
+
+    #settingsPanel {
+      display: none; padding: 12px 14px; background: #0b1120;
+      border-bottom: 1px solid #26334d; font-size: 0.8rem; color: #cbd5e1;
+    }
+    #settingsPanel input, #settingsPanel select {
+      width: 100%; background: #1e293b; color: #fff; border: 1px solid #334155;
+      border-radius: 8px; padding: 9px 10px; margin: 6px 0 8px; font-size: 0.85rem; outline: none;
+    }
+    .save-btn {
+      background: #ea580c; color: #fff; border: none; padding: 7px 14px;
+      border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+
+    #mediaWrap {
+      display: none; background: #000; position: relative; border-bottom: 1px solid #26334d;
+    }
+    #liveVideo { width: 100%; max-height: 200px; object-fit: contain; display: block; }
+    .media-controls {
+      display: flex; gap: 6px; padding: 8px 10px; background: #111827;
+      border-top: 1px solid #1e293b;
+    }
+    .look-btn {
+      flex: 1; background: linear-gradient(90deg, #ea580c, #6366f1);
+      color: #fff; border: none; border-radius: 10px; padding: 9px 10px;
+      font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .stop-btn {
+      background: #dc2626; color: #fff; border: none; border-radius: 10px;
+      padding: 9px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+    }
+
+    #chat {
+      flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .welcome { text-align: center; margin: auto 0; padding: 16px 12px; }
+    .welcome h1 {
+      font-size: 1.5rem; margin-bottom: 6px;
+      background: linear-gradient(90deg, #fb923c, #38bdf8, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .welcome p { font-size: 0.83rem; color: #94a3b8; line-height: 1.5; margin-bottom: 14px; }
+    .quick-actions { display: flex; flex-direction: column; gap: 8px; max-width: 280px; margin: 0 auto; }
+    .qa-btn {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+      border-radius: 14px; padding: 10px 14px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .qa-btn.primary { background: linear-gradient(90deg, #ea580c, #0284c7); border: none; color: #fff; }
+
+    .msg {
+      max-width: 92%; padding: 10px 12px; border-radius: 14px;
+      font-size: 0.87rem; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word;
+    }
+    .user { align-self: flex-end; background: #ea580c; color: #fff; border-bottom-right-radius: 4px; }
+    .user img { max-width: 100%; max-height: 150px; border-radius: 8px; margin-bottom: 6px; display: block; }
+    .ai {
+      align-self: flex-start; background: #1a2335; color: #f1f5f9;
+      border: 1px solid #2b3954; border-bottom-left-radius: 4px;
+    }
+    .err { background: #3f1d24; border-color: #ef4444; color: #fecaca; }
+    .tag { font-size: 0.67rem; color: #fb923c; font-weight: 700; margin-bottom: 3px; }
+    .err .tag { color: #f87171; }
+
+    .bottom-bar {
+      padding: 8px 10px 12px; background: #131b2e; border-top: 1px solid #26334d;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .big-buttons { display: flex; gap: 8px; }
+    .action-pill {
+      flex: 1; padding: 10px; border-radius: 14px; border: 1px solid #334155;
+      background: #1e293b; color: #f1f5f9; font-size: 0.82rem; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .action-pill.voice.listening {
+      background: #dc2626; border-color: #f87171; color: #fff;
+      animation: pulse 1.2s infinite;
+    }
+    .action-pill.vision {
+      background: linear-gradient(90deg, #ea580c, #6366f1); border: none; color: #fff;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    .input-box {
+      display: flex; align-items: center; gap: 6px;
+      background: #0b1120; padding: 4px 7px; border-radius: 24px; border: 1px solid #334155;
+    }
+    #userInput {
+      flex: 1; background: transparent; border: none; color: #fff;
+      font-size: 0.9rem; outline: none; padding: 6px 5px;
+    }
+    .send-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: #fb923c; color: #060910; font-weight: bold; font-size: 1rem; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">⚡ Access AI <span class="v-badge">Groq Auto</span></div>
+      <div class="h-actions">
+        <button class="icon-btn" id="screenBtn" onclick="toggleScreen()" title="स्क्रीन शेयर">📺</button>
+        <button class="icon-btn" id="camBtn" onclick="toggleCam()" title="कैमरा">📷</button>
+        <button class="icon-btn active" id="speakBtn" onclick="toggleSpeak()" title="बोलकर सुनाएँ">🔊</button>
+        <button class="icon-btn" onclick="clearChat()" title="साफ़ करें">🗑️</button>
+        <button class="icon-btn" onclick="toggleSettings()" title="सेटिंग्स">⚙️</button>
+      </div>
+    </header>
+
+    <div id="settingsPanel">
+      <div>Groq API Key (<b>gsk_...</b> से शुरू होने वाली Key यहाँ पेस्ट करें):</div>
+      <input type="text" id="apiKeyInput" placeholder="gsk_..." autocomplete="off" />
+      <div style="margin-top:4px;">चैट मॉडल (Key सेव करने पर अपने आप लोड हो जाएगा):</div>
+      <select id="modelSelect">
+        <option value="auto">Auto (सबसे अच्छा उपलब्ध मॉडल)</option>
+      </select>
+      <button class="save-btn" onclick="saveKey()">सेव करें व मॉडल लोड करें</button>
+    </div>
+
+    <div id="mediaWrap">
+      <video id="liveVideo" autoplay playsinline muted></video>
+      <div class="media-controls">
+        <button class="look-btn" onclick="analyzeScreenNow()">👁️ स्क्रीन देखकर बताओ</button>
+        <button class="stop-btn" onclick="stopMedia()">बंद करें</button>
+      </div>
+    </div>
+
+    <div id="chat">
+      <div class="welcome" id="welcome">
+        <h1>Access AI × Groq</h1>
+        <p>सुपरफ़ास्ट <b>Auto-Model Groq AI</b>! अब यह तुम्हारी Key में मौजूद सही मॉडल खुद चुन लेगा। शुरू करने के लिए <b>⚙️</b> में अपनी <b>gsk_...</b> API Key सेव करो।</p>
+        <div class="quick-actions">
+          <button class="qa-btn primary" onclick="toggleVoice()">🎤 बोलकर बात करें</button>
+          <button class="qa-btn" onclick="toggleScreen()">📺 Screen Share चालू करें</button>
+          <button class="qa-btn" onclick="toggleCam()">📷 Camera चालू करें</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="big-buttons">
+        <button class="action-pill voice" id="boloBtn" onclick="toggleVoice()">🎤 बोलो (Bolo)</button>
+        <button class="action-pill vision" onclick="screenLookButton()">👁️ स्क्रीन देखके बोलो</button>
+      </div>
+      <div class="input-box">
+        <input type="text" id="userInput" placeholder="यहाँ लिखो या ऊपर 'बोलो' दबाओ..." onkeydown="if(event.key==='Enter') send()" />
+        <button class="send-btn" onclick="send()" title="भेजें">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="snapCanvas" style="display:none"></canvas>
+
+  <script>
+    const chat = document.getElementById('chat');
+    const welcome = document.getElementById('welcome');
+    const userInput = document.getElementById('userInput');
+    const boloBtn = document.getElementById('boloBtn');
+    const speakBtn = document.getElementById('speakBtn');
+    const screenBtn = document.getElementById('screenBtn');
+    const camBtn = document.getElementById('camBtn');
+    const mediaWrap = document.getElementById('mediaWrap');
+    const liveVideo = document.getElementById('liveVideo');
+    const settingsPanel = document.getElementById('settingsPanel');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const modelSelect = document.getElementById('modelSelect');
+    const snapCanvas = document.getElementById('snapCanvas');
+
+    let autoSpeak = true;
+    let activeStream = null;
+    let activeKind = '';
+    let activeTextModel = localStorage.getItem('access_ai_groq_model') || '';
+    let availableModels = [];
+    let history = [
+      { role: 'system', content: 'तुम Access AI हो—एक बेहद तेज़, दोस्ताना और स्मार्ट वॉइस सहायक। हमेशा आसान, साफ़ और छोटे हिंदी शब्दों में जवाब दो।' }
+    ];
+    let apiKey = localStorage.getItem('access_ai_groq_key') || '';
+    apiKeyInput.value = apiKey;
+
+    function toggleSettings() {
+      settingsPanel.style.display = settingsPanel.style.display === 'block' ? 'none' : 'block';
+    }
+
+    async function loadGroqModels(key) {
+      if (!key) return null;
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/models', {
+          headers: { 'Authorization': 'Bearer ' + key }
+        });
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.data)) return null;
+        const ids = data.data
+          .map(m => m.id)
+          .filter(id => !id.includes('whisper') && !id.includes('tts') && !id.includes('guard') && !id.includes('embed'));
+        availableModels = ids;
+        modelSelect.innerHTML = '<option value="auto">Auto (सबसे अच्छा उपलब्ध मॉडल)</option>';
+        ids.forEach(id => {
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = id;
+          if (id === activeTextModel) opt.selected = true;
+          modelSelect.appendChild(opt);
+        });
+        return ids;
+      } catch {
+        return null;
+      }
+    }
+
+    function pickBestTextModel(ids) {
+      if (!ids || !ids.length) return 'llama-3.1-8b-instant';
+      if (modelSelect.value !== 'auto' && ids.includes(modelSelect.value)) return modelSelect.value;
+      const preferred = [
+        'llama-3.3-70b-versatile',
+        'llama-3.1-70b-versatile',
+        'llama-3.1-8b-instant',
+        'meta-llama/llama-4-scout-17b-16e-instruct',
+        'meta-llama/llama-4-maverick-17b-128e-instruct',
+        'gemma2-9b-it',
+        'qwen-qwq-32b',
+        'mixtral-8x7b-32768'
+      ];
+      for (const p of preferred) {
+        if (ids.includes(p)) return p;
+      }
+      return ids[0];
+    }
+
+    function pickBestVisionModel(ids) {
+      if (!ids || !ids.length) return null;
+      const visionCandidates = ids.filter(id =>
+        id.includes('vision') || id.includes('scout') || id.includes('maverick') || id.includes('llava')
+      );
+      return visionCandidates[0] || null;
+    }
+
+    async function saveKey() {
+      apiKey = apiKeyInput.value.trim();
+      localStorage.setItem('access_ai_groq_key', apiKey);
+      settingsPanel.style.display = 'none';
+      if (!apiKey.startsWith('gsk_')) {
+        addMsg('ai', 'ध्यान दें: असली Groq API Key "gsk_" (छोटा g) से शुरू होती है।', 'Key चेक', true);
+        return;
+      }
+      const ids = await loadGroqModels(apiKey);
+      if (ids && ids.length) {
+        activeTextModel = pickBestTextModel(ids);
+        localStorage.setItem('access_ai_groq_model', activeTextModel);
+        addMsg('ai', `बढ़िया! Groq API Key जुड़ गई है और मॉडल "${activeTextModel}" चुना गया है। अब "Hi" लिखो या "बोलो" दबाओ!`, 'सिस्टम');
+      } else {
+        addMsg('ai', 'API Key सेव हो गई है, लेकिन मॉडल लिस्ट लोड नहीं हो सकी। इंटरनेट या Key चेक करें।', 'सिस्टम', true);
+      }
+    }
+
+    function toggleSpeak() {
+      autoSpeak = !autoSpeak;
+      speakBtn.classList.toggle('active', autoSpeak);
+      speakBtn.textContent = autoSpeak ? '🔊' : '🔇';
+      if (!autoSpeak && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function speak(text) {
+      if (!('speechSynthesis' in window) || !autoSpeak) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text.replace(/[*#`]/g, ''));
+      u.lang = 'hi-IN';
+      window.speechSynthesis.speak(u);
+    }
+
+    async function toggleScreen() {
+      if (activeStream && activeKind === 'screen') { stopMedia(); return; }
+      stopMedia();
+      if (!navigator.mediaDevices?.getDisplayMedia) {
+        addMsg('ai', 'स्क्रीन शेयर के लिए Chrome ब्राउज़र का इस्तेमाल करें।', 'स्क्रीन शेयर', true);
+        return false;
+      }
+      try {
+        activeStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        activeKind = 'screen';
+        liveVideo.srcObject = activeStream;
+        mediaWrap.style.display = 'block';
+        screenBtn.classList.add('active');
+        activeStream.getVideoTracks()[0].onended = stopMedia;
+        return true;
+      } catch {
+        addMsg('ai', 'स्क्रीन शेयर रद्द हो गया।', 'स्क्रीन शेयर', true);
+        return false;
+      }
+    }
+
+    async function toggleCam() {
+      if (activeStream && activeKind === 'cam') { stopMedia(); return; }
+      stopMedia();
+      if (!navigator.mediaDevices?.getUserMedia) {
+        addMsg('ai', 'इस डिवाइस में कैमरा उपलब्ध नहीं है।', 'कैमरा', true);
+        return;
+      }
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        activeKind = 'cam';
+        liveVideo.srcObject = activeStream;
+        mediaWrap.style.display = 'block';
+        camBtn.classList.add('active');
+      } catch {
+        addMsg('ai', 'कैमरा चालू करने की अनुमति नहीं मिली।', 'कैमरा', true);
+      }
+    }
+
+    function stopMedia() {
+      if (activeStream) { activeStream.getTracks().forEach(t => t.stop()); activeStream = null; }
+      activeKind = '';
+      liveVideo.srcObject = null;
+      mediaWrap.style.display = 'none';
+      screenBtn.classList.remove('active');
+      camBtn.classList.remove('active');
+    }
+
+    function clearChat() {
+      history = [history[0]];
+      chat.innerHTML = '';
+      if (welcome) { welcome.style.display = 'block'; chat.appendChild(welcome); }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function addMsg(role, text, tag = '', isErr = false, imgUrl = null) {
+      if (welcome && welcome.parentNode) welcome.style.display = 'none';
+      const div = document.createElement('div');
+      div.className = 'msg ' + role + (isErr ? ' err' : '');
+      if (role === 'ai' && tag) {
+        const t = document.createElement('div');
+        t.className = 'tag';
+        t.textContent = (isErr ? '⚠️ ' : '⚡ ') + tag;
+        div.appendChild(t);
+      }
+      if (imgUrl) {
+        const im = document.createElement('img');
+        im.src = imgUrl;
+        div.appendChild(im);
+      }
+      const p = document.createElement('div');
+      p.textContent = text;
+      div.appendChild(p);
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+      if (role === 'ai' && !isErr && !['सोच रहा हूँ...', 'देख रहा हूँ...'].includes(tag)) speak(text);
+      return div;
+    }
+
+    function captureFrame() {
+      if (!activeStream || liveVideo.videoWidth === 0) return null;
+      const w = Math.min(liveVideo.videoWidth, 960);
+      const h = Math.round((liveVideo.videoHeight / liveVideo.videoWidth) * w);
+      snapCanvas.width = w;
+      snapCanvas.height = h;
+      const ctx = snapCanvas.getContext('2d');
+      ctx.drawImage(liveVideo, 0, 0, w, h);
+      return snapCanvas.toDataURL('image/jpeg', 0.8);
+    }
+
+    async function screenLookButton() {
+      if (!activeStream) {
+        const ok = await toggleScreen();
+        if (!ok) return;
+        addMsg('ai', 'स्क्रीन शेयर चालू हो गया! 1 सेकंड रुककर दोबारा "👁️ स्क्रीन देखके बोलो" दबाओ।', 'सिस्टम');
+        return;
+      }
+      analyzeScreenNow();
+    }
+
+    async function analyzeScreenNow() {
+      const dataUrl = captureFrame();
+      if (!dataUrl) {
+        addMsg('ai', 'पहले स्क्रीन या कैमरा लोड होने दें, फिर दोबारा दबाएँ।', 'स्क्रीन', true);
+        return;
+      }
+      const customPrompt = userInput.value.trim();
+      userInput.value = '';
+      const promptText = customPrompt || 'इस स्क्रीन पर क्या दिख रहा है? आसान और छोटे शब्दों में हिंदी में बोलकर बताओ।';
+      addMsg('user', promptText, '', false, dataUrl);
+
+      if (!apiKey) {
+        addMsg('ai', 'स्क्रीन देखने के लिए ऊपर ⚙️ में अपनी Groq API Key (gsk_...) सेव करो।', 'API Key ज़रूरी है', true);
+        return;
+      }
+
+      const loader = addMsg('ai', 'तुम्हारी स्क्रीन देख रहा हूँ...', 'देख रहा हूँ...');
+      try {
+        if (!availableModels.length) await loadGroqModels(apiKey);
+        const vModel = pickBestVisionModel(availableModels);
+        if (!vModel) {
+          loader.remove();
+          addMsg('ai', 'तुम्हारे Groq अकाउंट में अभी कोई Vision (फोटो देखने वाला) मॉडल उपलब्ध नहीं है।', 'एरर', true);
+          return;
+        }
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiKey
+          },
+          body: JSON.stringify({
+            model: vModel,
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: promptText },
+                  { type: 'image_url', image_url: { url: dataUrl } }
+                ]
+              }
+            ],
+            max_tokens: 500
+          })
+        });
+        const data = await res.json();
+        loader.remove();
+        if (res.ok && data.choices?.[0]?.message?.content) {
+          addMsg('ai', data.choices[0].message.content, 'Groq Vision');
+        } else {
+          addMsg('ai', data?.error?.message || 'Vision मॉडल से जवाब नहीं मिला।', 'एरर', true);
+        }
+      } catch {
+        loader.remove();
+        addMsg('ai', 'इंटरनेट कनेक्शन चेक करें और दोबारा कोशिश करें।', 'नेटवर्क एरर', true);
+      }
+    }
+
+    async function send() {
+      const text = userInput.value.trim();
+      if (!text) return;
+      userInput.value = '';
+      addMsg('user', text);
+
+      if (!apiKey) {
+        addMsg('ai', 'जवाब के लिए ऊपर ⚙️ में अपनी Groq API Key (gsk_...) सेव करो।', 'API Key ज़रूरी है', true);
+        return;
+      }
+
+      const loader = addMsg('ai', 'सोच रहा हूँ...', 'सोच रहा हूँ...');
+      try {
+        if (!availableModels.length) await loadGroqModels(apiKey);
+        const modelToUse = pickBestTextModel(availableModels);
+        history.push({ role: 'user', content: text });
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiKey
+          },
+          body: JSON.stringify({
+            model: modelToUse,
+            messages: history,
+            max_tokens: 600
+          })
+        });
+        const data = await res.json();
+        loader.remove();
+        if (res.ok && data.choices?.[0]?.message?.content) {
+          const reply = data.choices[0].message.content;
+          history.push({ role: 'assistant', content: reply });
+          addMsg('ai', reply, `Groq • ${modelToUse}`);
+        } else {
+          history.pop();
+          addMsg('ai', data?.error?.message || 'Groq से जवाब नहीं मिला। Settings में दूसरा मॉडल चुनें।', 'एरर', true);
+        }
+      } catch {
+        history.pop();
+        loader.remove();
+        addMsg('ai', 'इंटरनेट कनेक्शन चेक करें।', 'नेटवर्क एरर', true);
+      }
+    }
+
+    let recognition = null;
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SR();
+      recognition.lang = 'hi-IN';
+      recognition.interimResults = false;
+      recognition.onstart = () => {
+        boloBtn.classList.add('listening');
+        boloBtn.textContent = '🔴 सुन रहा हूँ...';
+      };
+      recognition.onend = () => {
+        boloBtn.classList.remove('listening');
+        boloBtn.textContent = '🎤 बोलो (Bolo)';
+      };
+      recognition.onresult = (e) => {
+        const spoken = e.results[0][0].transcript;
+        userInput.value = spoken;
+        if (activeStream) analyzeScreenNow();
+        else send();
+      };
+    }
+
+    function toggleVoice() {
+      if (!recognition) {
+        addMsg('ai', 'वॉयस इनपुट के लिए Chrome ब्राउज़र का इस्तेमाल करें।', 'वॉयस', true);
+        return;
+      }
+      if (boloBtn.classList.contains('listening')) recognition.stop();
+      else recognition.start();
+    }
+  </script>
+</body>
+</html>
