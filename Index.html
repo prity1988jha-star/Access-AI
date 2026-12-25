@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Access AI - Screen Share</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #121212;
+      color: #ffffff;
+      text-align: center;
+      padding: 20px;
+      margin: 0;
+    }
+    h2 {
+      color: #00e5ff;
+    }
+    .btn-group {
+      margin: 20px 0;
+    }
+    button {
+      padding: 12px 24px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin: 8px;
+      font-weight: bold;
+    }
+    #startBtn {
+      background-color: #00c853;
+      color: white;
+    }
+    #stopBtn {
+      background-color: #d50000;
+      color: white;
+    }
+    button:disabled {
+      background-color: #555;
+      cursor: not-allowed;
+    }
+    video {
+      width: 100%;
+      max-width: 600px;
+      background-color: #000;
+      border: 2px solid #333;
+      border-radius: 10px;
+      margin-top: 15px;
+    }
+    #status {
+      margin-top: 15px;
+      font-size: 14px;
+      color: #ccc;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Access AI</h2>
+  <p>स्क्रीन शेयरिंग शुरू करने के लिए नीचे क्लिक करें</p>
+
+  <div class="btn-group">
+    <button id="startBtn">स्क्रीन शेयर शुरू करें</button>
+    <button id="stopBtn" disabled>बंद करें</button>
+  </div>
+
+  <video id="screenPreview" autoplay playsinline></video>
+  <div id="status">स्थिति: तैयार है</div>
+
+  <script>
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const video = document.getElementById('screenPreview');
+    const statusText = document.getElementById('status');
+    let mediaStream = null;
+
+    startBtn.addEventListener('click', async () => {
+      // 1. पहले चेक करें कि क्या यह Android App (WebView) के अंदर चल रहा है
+      if (window.AndroidScreenShare && typeof window.AndroidScreenShare.startScreenCapture === 'function') {
+        statusText.innerText = "स्थिति: Android परमिशन मांग रहा है...";
+        window.AndroidScreenShare.startScreenCapture();
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        return;
+      }
+
+      // 2. अगर कंप्यूटर/डेस्कटॉप ब्राउज़र पर चल रहा है
+      if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+        try {
+          mediaStream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: false
+          });
+          video.srcObject = mediaStream;
+          startBtn.disabled = true;
+          stopBtn.disabled = false;
+          statusText.innerText = "स्थिति: स्क्रीन शेयर चालू है";
+
+          // अगर यूज़र ब्राउज़र से शेयरिंग बंद कर दे
+          mediaStream.getVideoTracks()[0].onended = () => {
+            stopSharing();
+          };
+        } catch (err) {
+          statusText.innerText = "स्थिति: परमिशन नहीं मिली या रद्द कर दी गई।";
+          console.error(err);
+        }
+      } else {
+        statusText.innerText = "स्थिति: यह ब्राउज़र सीधे स्क्रीन शेयर सपोर्ट नहीं करता। कृपया Access AI ऐप का उपयोग करें।";
+      }
+    });
+
+    stopBtn.addEventListener('click', () => {
+      stopSharing();
+    });
+
+    function stopSharing() {
+      // Android ऐप में कैप्चर बंद करने के लिए
+      if (window.AndroidScreenShare && typeof window.AndroidScreenShare.stopScreenCapture === 'function') {
+        window.AndroidScreenShare.stopScreenCapture();
+      }
+
+      // ब्राउज़र स्ट्रीम बंद करने के लिए
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        video.srcObject = null;
+        mediaStream = null;
+      }
+
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      statusText.innerText = "स्थिति: स्क्रीन शेयर बंद है";
+    }
+  </script>
+
+</body>
+</html>
